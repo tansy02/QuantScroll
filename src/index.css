@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "./styles/katex.css";
+
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url(../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url(../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Libre Franklin"; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/libre-franklin/files/libre-franklin-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Libre Franklin"; font-weight: 800; font-display: swap; src: url(../node_modules/@fontsource/libre-franklin/files/libre-franklin-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+
+/* One dark palette in both OS themes (the product brief asks for a refined dark theme). */
+@theme {
+  --color-bg: #0f1216;
+  --color-surface: #161a20;
+  --color-raised: #1d222a;
+  --color-line: #2a313b;
+  --color-ink: #e8ebef;
+  --color-muted: #a0a9b4;
+  --color-faint: #747d89;
+  --color-accent: #35c3a5;
+  --color-accent-ink: #062a23;
+  --color-good: #2fbf4f;
+  --color-warn: #f0b429;
+  --color-bad: #eb6263;
+  /* validated categorical chart slots (dark steps, checked against #161a20) */
+  --color-s1: #338ced;
+  --color-s2: #e76624;
+  --color-s3: #00a888;
+  --color-s4: #d28e05;
+  --color-s5: #e24d8b;
+  --color-s6: #0aac23;
+  --color-s7: #9887ef;
+  --color-s8: #eb6263;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Libre Franklin", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Base rules live in the base layer so Tailwind utilities (in the utilities layer) can override them. */
+@layer base {
+:root { color-scheme: dark; }
+* { min-width: 0; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+/* Leave room for the iPad status bar and rounded corners when launched from the Home Screen. */
+#root { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+button, a, input { touch-action: manipulation; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }
+::selection { background: color-mix(in oklab, var(--color-accent) 35%, transparent); }
+
+}
+
+.katex { font-size: 1.06em; }
+.katex-display { margin: 0.6em 0; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.math-block .katex-display { margin: 0; }
+
+.feed { scroll-snap-type: y mandatory; overscroll-behavior-y: contain; scrollbar-width: none; }
+.feed::-webkit-scrollbar { display: none; }
+.snap { scroll-snap-align: start; scroll-snap-stop: always; }
+.thin-scroll { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; width: 100%; height: 28px; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--color-accent) var(--fill, 50%), var(--color-line) var(--fill, 50%)); }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--color-line); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--color-accent); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--color-ink); border: 3px solid var(--color-accent); margin-top: -7px; }
+input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--color-ink); border: 3px solid var(--color-accent); }
+
+.prose-q p { margin: 0 0 0.8em; }
+.prose-q code { font-family: var(--font-mono); font-size: 0.88em; background: var(--color-raised); padding: 1px 5px; border-radius: 4px; }
+.prose-q strong { color: #fff; font-weight: 600; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.35s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Touch screens: no keyboard hints, and a gentle press effect instead of hover. */
+@media (hover: none) {
+  kbd { display: none; }
+  button { -webkit-user-select: none; user-select: none; }
+  button:active { transform: scale(0.98); }
+}

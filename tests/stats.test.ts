@@ -55,3 +55,12 @@ describe('stats vs SciPy/statsmodels reference', () => {
     expect(h.density.reduce((a, b) => a + b * 0.1, 0)).toBeCloseTo(0.8, 12)
   })
 })
+
+describe('finite-sample critical values', () => {
+  it('match statsmodels.tsa.adfvalues.mackinnoncrit (5%, constant)', () => {
+    // values printed by statsmodels 0.14: mackinnoncrit(N, 'c', nobs)[1]
+    const ref: [number, 1 | 2, number][] = [[100, 1, -2.89090644], [500, 1, -2.86733785632], [100, 2, -3.3979133], [2000, 2, -3.33918675575]]
+    for (const [n, k, v] of ref) expect(S.adfCrit5(n, k)).toBeCloseTo(v, 7)
+  })
+})
+

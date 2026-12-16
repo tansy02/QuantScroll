@@ -8,6 +8,7 @@ import { Paths, PathView, KnowledgeMap } from './screens/Explore'
 import { LabList, ExperimentRoute } from './screens/Lab'
 import { ProgressScreen, Saved } from './screens/Progress'
 import { FeedbackScreen } from './screens/Feedback'
+import { StatusBanner } from './components/StatusBanner'
 import { IBookmark, IFeed, IKeyboard, ILab, IMap, IPaths, IPractice, IProgress, IUser, IX, IComment } from './components/Icons'
 
 type NavId = 'feed' | 'paths' | 'map' | 'practice' | 'lab' | 'saved' | 'progress' | 'feedback'
@@ -158,6 +159,7 @@ export default function App() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <StatusBanner />
         <main id="main" className={`relative min-h-0 flex-1 ${route.name === 'feed' || overlay ? 'overflow-hidden' : 'thin-scroll overflow-y-auto'}`}>
           <Feed visible={route.name === 'feed' || overlay} overlayOpen={overlay} />
           {(route.name === 'paths' || route.name === 'map') && <SubTabs items={[{ id: 'paths', label: 'Paths' }, { id: 'map', label: 'Knowledge map' }]} />}

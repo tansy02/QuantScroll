@@ -3,6 +3,7 @@ import type { Challenge } from '../content/schema'
 import type { Confidence } from '../lib/srs'
 import { Md } from './Rich'
 import { ICheck, IX } from './Icons'
+import { FeedbackButton } from './Feedback'
 
 const CONF: { v: Confidence; label: string }[] = [
   { v: 1, label: 'Guessing' },
@@ -10,12 +11,35 @@ const CONF: { v: Confidence; label: string }[] = [
   { v: 3, label: 'Certain' },
 ]
 
+/**
+ * Parse a typed number the way people type it on an iPad: "19.05", "19,05" (decimal
+ * comma), "1,000" (thousands), "−3" (Unicode minus), "20 %". Returns NaN if unclear.
+ */
+export function parseNumber(text: string): number {
+  let t = text.trim().replace(/[\u2212\u2013]/g, '-').replace(/[%\s]/g, '')
+  if (!t) return NaN
+  if (t.includes('.')) t = t.replace(/,/g, '')
+  else if (/^-?\d+,\d{1,2}$/.test(t)) t = t.replace(',', '.') // decimal comma
+  else t = t.replace(/,/g, '')
+  return /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(t) ? Number(t) : NaN
+}
+
 export function isCorrect(q: Challenge, choice: number | null, text: string): boolean {
   if (q.kind === 'numeric') {
-    const x = Number(text.replace(/[,%\s]/g, ''))
-    return isFinite(x) && Math.abs(x - q.answer) <= (q.tolerance ?? 1e-9)
+    const x = parseNumber(text)
+    return Number.isFinite(x) && Math.abs(x - q.answer) <= (q.tolerance ?? 1e-9)
   }
   return choice === q.answer
+}
+
+/** A fresh random order of option indices, so the correct answer's position can't be memorised. */
+export function shuffledOrder(n: number, rand: () => number = Math.random): number[] {
+  const o = Array.from({ length: n }, (_, i) => i)
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[o[i], o[j]] = [o[j], o[i]]
+  }
+  return o
 }
 
 export interface QuestionProps {
@@ -32,13 +56,15 @@ export function Question({ q, onAnswer, after, dense = false, keyboard = false }
   const [text, setText] = useState('')
   const [conf, setConf] = useState<Confidence | null>(null)
   const [done, setDone] = useState<boolean | null>(null)
+  const [order, setOrder] = useState<number[]>(() => shuffledOrder(q.options?.length ?? 0))
 
   useEffect(() => {
     setChoice(null)
     setText('')
     setConf(null)
     setDone(null)
-  }, [q.id])
+    setOrder(shuffledOrder(q.options?.length ?? 0))
+  }, [q.id, q.options?.length])
 
   const ready = conf !== null && (q.kind === 'numeric' ? text.trim() !== '' : choice !== null)
   const submit = () => {
@@ -55,7 +81,7 @@ export function Question({ q, onAnswer, after, dense = false, keyboard = false }
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
       if (done === null && q.options && /^[1-9]$/.test(e.key)) {
         const i = Number(e.key) - 1
-        if (i < q.options.length) setChoice(i)
+        if (i < order.length) setChoice(order[i])
       }
       if (e.key === 'Enter' && done === null) submit()
     }
@@ -85,7 +111,8 @@ export function Question({ q, onAnswer, after, dense = false, keyboard = false }
         </div>
       ) : (
         <div className="grid gap-2" role="radiogroup" aria-label="Answer options">
-          {q.options!.map((o, i) => {
+          {order.map((i, pos) => {
+            const o = q.options![i]
             const right = done !== null && i === q.answer
             const wrong = done === false && i === choice
             return (
@@ -99,7 +126,7 @@ export function Question({ q, onAnswer, after, dense = false, keyboard = false }
                   right ? 'border-good bg-good/10' : wrong ? 'border-bad bg-bad/10' : choice === i ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-faint'
                 }`}
               >
-                <span className="mt-px flex h-5 w-5 flex-none items-center justify-center rounded-md bg-raised font-mono text-[12px] text-muted">{i + 1}</span>
+                <span className="mt-px flex h-5 w-5 flex-none items-center justify-center rounded-md bg-raised font-mono text-[12px] text-muted">{pos + 1}</span>
                 <span className="text-ink">
                   <Md md={o} />
                 </span>
@@ -134,6 +161,9 @@ export function Question({ q, onAnswer, after, dense = false, keyboard = false }
             <Md md={q.explain} />
           </div>
           {after}
+          <div className="mt-3 flex justify-end">
+            <FeedbackButton size="sm" text="Comment on this question" target={{ type: 'question', questionId: q.id, conceptId: q.concept }} label={q.prompt.replace(/[$*`\\]/g, '').slice(0, 90)} context="this question" defaultCategory="error" />
+          </div>
         </div>
       )}
     </div>

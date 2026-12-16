@@ -6,6 +6,7 @@ import { closeConcept, go, replaceHash } from '../state/router'
 import { status, useStore } from '../state/store'
 import { Blocks, EpistemicTag, Md } from '../components/Rich'
 import { SimShell } from '../components/SimShell'
+import { FeedbackButton } from '../components/Feedback'
 import { Question } from '../components/Question'
 import { IBack, IBookmark, INext } from '../components/Icons'
 import { LEVELS, SHORT } from './Feed'
@@ -121,6 +122,7 @@ export function ConceptView({ id, level }: { id: string; level: number }) {
             <div className="truncate text-[12.5px] text-faint">{DOMAINS[c.domain].name}</div>
             <div className="truncate font-display text-[17px] font-bold text-ink">{c.title}</div>
           </div>
+          <FeedbackButton target={{ type: 'level', conceptId: c.id, level: lv as 1 | 2 | 3 | 4 }} label={`${c.title} · ${LEVELS[lv - 1]}`} context={`the ${LEVELS[lv - 1].toLowerCase()} level`} />
           <button onClick={() => toggleBookmark(c.id)} aria-pressed={saved} aria-label={saved ? 'Remove bookmark (b)' : 'Save concept (b)'} className={`flex h-11 w-11 items-center justify-center rounded-xl ${saved ? 'text-accent' : 'text-muted hover:text-ink'}`}>
             <IBookmark filled={saved} />
           </button>
@@ -181,7 +183,7 @@ export function ConceptView({ id, level }: { id: string; level: number }) {
             <p className="prose-q mb-4 text-[16px] text-muted">
               <Md md={c.experiment.intro} />
             </p>
-            <SimShell simId={c.sim} initial={c.simParams} />
+            <SimShell simId={c.sim} initial={c.simParams} conceptId={c.id} />
             <h3 className="mt-6 mb-2 font-display text-[18px] font-bold text-ink">Try this</h3>
             <ol className="space-y-2">
               {c.experiment.prompts.map((m, i) => (

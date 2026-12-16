@@ -291,6 +291,17 @@ export function adf(x: Vec, lags = 1): ADFResult {
 export const ADF_CRIT_5 = -2.862 // known cointegrating vector / single series
 export const EG_CRIT_5 = -3.336 // Engle–Granger residuals, 2 variables
 
+/**
+ * Finite-sample 5% critical value from MacKinnon's (2010) response surface,
+ * c(T) = β∞ + β1/T + β2/T² + β3/T³, constant and no trend. `vars` = 1 for a plain ADF
+ * test, 2 for Engle–Granger residuals of a two-asset regression. Matches
+ * statsmodels.tsa.adfvalues.mackinnoncrit(N, 'c', nobs)[1].
+ */
+export function adfCrit5(nobs: number, vars: 1 | 2 = 1): number {
+  const b = vars === 1 ? [-2.86154, -2.8903, -4.234, -40.04] : [-3.33613, -6.1101, -6.823, 0]
+  return b[0] + b[1] / nobs + b[2] / nobs ** 2 + b[3] / nobs ** 3
+}
+
 // ---------------------------------------------------------------- Distributions
 
 const SQRT2PI = Math.sqrt(2 * Math.PI)

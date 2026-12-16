@@ -9,8 +9,8 @@ import { go } from '../state/router'
 import { SimShell } from '../components/SimShell'
 import { Md } from '../components/Rich'
 import { Question } from '../components/Question'
-import { IBookmark, IComment, IDown, IUp } from '../components/Icons'
-import { FeedbackSheet, NoteForm } from '../components/Feedback'
+import { IBookmark, IDown, IUp } from '../components/Icons'
+import { FeedbackButton, NoteForm } from '../components/Feedback'
 import { useNotes } from '../state/feedback'
 
 export const LEVELS = ['Intuition', 'Mathematics', 'Experiment', 'Researcher'] as const
@@ -48,8 +48,6 @@ function ConceptCard({ item, root }: { item: Extract<FeedItem, { kind: 'concept'
   const [ref, near] = useNear<HTMLDivElement>(root)
   const levels = p.seen[c.id]?.levels ?? 0
   const saved = p.bookmarks.includes(c.id)
-  const [commenting, setCommenting] = useState(false)
-  const commented = useNotes().some((n) => n.card?.id === c.id)
   const first = c.intuition.find((b) => b.t === 'p')
   const panel = useRef<HTMLButtonElement>(null)
   const [ph, setPh] = useState<number | null>(null)
@@ -108,11 +106,8 @@ function ConceptCard({ item, root }: { item: Extract<FeedItem, { kind: 'concept'
         <button onClick={() => toggleBookmark(c.id)} aria-pressed={saved} aria-label={saved ? 'Remove bookmark' : 'Save concept'} className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl border ${saved ? 'border-accent text-accent' : 'border-line text-muted hover:text-ink'}`}>
           <IBookmark filled={saved} />
         </button>
-        <button onClick={() => setCommenting(true)} aria-label="Comment on this card" title="Leave feedback on this card" className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl border ${commented ? 'border-accent text-accent' : 'border-line text-muted hover:text-ink'}`}>
-          <IComment />
-        </button>
+        <FeedbackButton target={{ type: 'card', conceptId: c.id }} label={c.hook} context="this card" />
       </div>
-      {commenting && <FeedbackSheet card={{ id: c.id, hook: c.hook }} onClose={() => setCommenting(false)} />}
       <div className="h-1" aria-hidden>
         <div className="h-1 rounded-full bg-line">
           <div className="h-1 rounded-full bg-accent transition-all" style={{ width: (popcount(levels) / 4) * 100 + '%' }} />
@@ -169,7 +164,7 @@ function CheckinCard({ n }: { n: number }) {
       <span className="self-start rounded-full bg-raised px-2.5 py-1 text-[12.5px] text-muted">Check-in · {n} cards in</span>
       <h2 className="font-display text-[clamp(26px,5vw,36px)] leading-[1.08] font-extrabold text-ink">How is the scroll going?</h2>
       <p className="text-[15.5px] text-muted">Anything that was confusing, too easy, wrong, or that you want more of. Comments stay on this iPad until you export them from You → Feedback.</p>
-      <NoteForm placeholder="e.g. The cointegration card lost me at the ADF test. More microstructure please." />
+      <NoteForm target={{ type: 'general' }} label="General (feed check-in)" placeholder="e.g. The cointegration card lost me at the ADF test. More microstructure please." />
       <div className="flex flex-wrap items-center gap-3 text-[14px] text-faint">
         <span>{notes.length} comment{notes.length === 1 ? '' : 's'} saved</span>
         <button onClick={() => go({ name: 'feedback' })} className="text-muted underline decoration-dotted underline-offset-2 hover:text-ink">Review and export</button>

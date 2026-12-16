@@ -7,7 +7,7 @@ Everything runs locally in the browser. No backend, no paid APIs, no market data
 ```bash
 npm install
 npm run dev            # http://localhost:5173
-npm test               # 42 tests: maths vs SciPy/statsmodels, content integrity, recommender
+npm test               # 71 tests: maths vs SciPy/statsmodels, content, recommender, persistence, feedback, questions
 npm run build          # multi-file build in dist/
 npm run build:single   # one self-contained dist-single/index.html (open it straight from disk)
 python3 scripts/make_reference.py   # regenerate the SciPy/statsmodels reference fixture
@@ -65,12 +65,11 @@ All charts are illustrative simulations from stated models, never market data.
 
 ## iPad / offline app
 
-The built app lives in `docs/` and is served by GitHub Pages (Settings → Pages → Deploy from branch `main`, folder `/docs`). Open the Pages URL once in Safari, then Share → Add to Home Screen; a service worker (`public/sw.js`) caches it so it runs with no connection.
+The built app lives in `docs/` and is served by GitHub Pages (Settings → Pages → Deploy from branch `main`, folder `/docs`). Open the Pages URL once in Safari, then Share → Add to Home Screen.
 
-To update: `npm ci && npm run build:single && rm -rf docs/* && cp dist-single/* docs/ && touch docs/.nojekyll`, then commit and push. Bump `CACHE` in `public/sw.js` if you want every install to drop its old copy at once.
+- **Offline + updates:** `sw/sw.template.js` is written to `sw.js` at build time with a version hash, so each release gets a new cache and the app shows "A new version is ready · Update now". See `AUDIT.md` → Priority 2.
+- **Data safety:** progress and comments are validated on load, unreadable data is quarantined (never overwritten), daily snapshots, restore and full backup live in Progress → Your data. See `AUDIT.md` → Priority 3.
+- **Feedback:** comment buttons on cards, levels, simulations, questions and lab experiments. Export as JSON (`FEEDBACK_FORMAT.md`) and run `node scripts/feedback-report.mjs <file>` for a worklist.
+- **Real-device testing:** `IPAD_TESTING.md`.
 
-## iPad / offline app
-
-The built app lives in `docs/` and is served by GitHub Pages (Settings → Pages → Deploy from branch `main`, folder `/docs`). Open the Pages URL once in Safari, then Share → Add to Home Screen; a service worker (`public/sw.js`) caches it so it runs with no connection.
-
-To update: `npm ci && npm run build:single && rm -rf docs/* && cp dist-single/* docs/ && touch docs/.nojekyll`, then commit and push. Bump `CACHE` in `public/sw.js` if you want every install to drop its old copy at once.
+To release: `npm ci && npm test && npm run build:single && rm -rf docs/* && cp dist-single/* docs/ && touch docs/.nojekyll`, then commit and push to `main`.

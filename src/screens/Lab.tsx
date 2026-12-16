@@ -1,3 +1,4 @@
+import { FeedbackButton } from '../components/Feedback'
 import { useState } from 'react'
 import { conceptById, lab, labById } from '../content'
 import { SIMS } from '../sims/registry'
@@ -54,9 +55,14 @@ function Experiment({ id }: { id: string }) {
 
   return (
     <Screen title={e.title}>
-      <button onClick={() => go({ name: 'lab' })} className="mb-3 text-[14px] text-muted hover:text-ink">
-        ← All experiments
-      </button>
+      <div className="mb-3 flex items-center gap-2">
+        <button onClick={() => go({ name: 'lab' })} className="text-[14px] text-muted hover:text-ink">
+          ← All experiments
+        </button>
+        <span className="ml-auto">
+          <FeedbackButton size="sm" text="Comment" target={{ type: 'lab', experimentId: id }} label={e.title} context="this experiment" />
+        </span>
+      </div>
       <p className="prose-q max-w-[70ch] text-[17px] text-ink">
         <Md md={e.question} />
       </p>

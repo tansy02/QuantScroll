@@ -2,7 +2,9 @@
 // (wrapped in try/catch: storage can be missing or throw in sandboxed frames).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { newCard, quality, review, type Confidence, type SrsCard } from '../lib/srs'
-import { concepts } from '../content'
+import { dailySnapshot, quarantine, readKey, safeStorage, takeSnapshot, writeKey } from './persist'
+
+const APP_VERSION = __APP_VERSION__
 
 export interface Seen {
   first: number
@@ -36,28 +38,108 @@ export interface Progress {
   lab: Record<string, LabState>
 }
 
-const KEY = 'quantscroll.progress.v1'
+export const PROGRESS_KEY = 'quantscroll.progress.v1'
+/** Schema version this build writes. Bump it and add a step to `migrateProgress` when the shape changes. */
+export const PROGRESS_VERSION = 1
 const empty = (): Progress => ({ v: 1, seen: {}, bookmarks: [], attempts: [], srs: {}, lab: {} })
 
-export function loadProgress(): Progress {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return empty()
-    const p = JSON.parse(raw) as Progress
-    if (p.v !== 1) return empty()
-    return { ...empty(), ...p }
-  } catch {
-    return empty()
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+const fin = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d)
+
+/**
+ * Coerce anything that looks roughly like progress into a valid Progress object.
+ * Invalid entries are dropped one by one (never the whole object), and unknown concept
+ * ids are KEPT so renaming or removing a card in a later version never deletes history.
+ */
+export function sanitizeProgress(x: unknown): { progress: Progress; dropped: number } {
+  const out = empty()
+  let dropped = 0
+  if (!isObj(x)) return { progress: out, dropped: 1 }
+  // a container of the wrong type (e.g. attempts: {}) counts as damage, so the user is told
+  for (const [k, arr] of [['seen', false], ['bookmarks', true], ['attempts', true], ['srs', false], ['lab', false]] as const) {
+    if (k in x && x[k] != null && (arr ? !Array.isArray(x[k]) : !isObj(x[k]))) dropped++
   }
+  if (isObj(x.seen)) for (const [id, v] of Object.entries(x.seen)) {
+    if (!isObj(v)) { dropped++; continue }
+    const first = fin(v.first, NaN)
+    if (!Number.isFinite(first)) { dropped++; continue }
+    out.seen[id] = { first, last: fin(v.last, first), views: Math.max(1, Math.round(fin(v.views, 1))), levels: Math.round(fin(v.levels, 0)) & 15 }
+  }
+  if (Array.isArray(x.bookmarks)) out.bookmarks = [...new Set(x.bookmarks.filter((b): b is string => typeof b === 'string'))]
+  if (Array.isArray(x.attempts)) for (const a of x.attempts) {
+    if (isObj(a) && typeof a.q === 'string' && typeof a.c === 'string' && typeof a.ok === 'boolean' && (a.conf === 1 || a.conf === 2 || a.conf === 3) && Number.isFinite(a.at)) out.attempts.push({ q: a.q, c: a.c, ok: a.ok, conf: a.conf, at: a.at as number })
+    else dropped++
+  }
+  if (isObj(x.srs)) for (const [id, v] of Object.entries(x.srs)) {
+    if (!isObj(v) || !Number.isFinite(v.due)) { dropped++; continue }
+    out.srs[id] = { ease: Math.max(1.3, fin(v.ease, 2.5)), interval: Math.max(0, fin(v.interval, 0)), reps: Math.max(0, Math.round(fin(v.reps, 0))), lapses: Math.max(0, Math.round(fin(v.lapses, 0))), due: v.due as number, last: fin(v.last, v.due as number) }
+  }
+  if (isObj(x.lab)) for (const [id, v] of Object.entries(x.lab)) {
+    if (!isObj(v)) { dropped++; continue }
+    const notes: Record<number, string> = {}
+    if (isObj(v.notes)) for (const [k, t] of Object.entries(v.notes)) if (typeof t === 'string') notes[Number(k)] = t
+    out.lab[id] = { prediction: typeof v.prediction === 'string' ? v.prediction : '', notes, done: Array.isArray(v.done) ? v.done.filter((d): d is number => Number.isFinite(d)) : [], revealed: v.revealed === true }
+  }
+  return { progress: out, dropped }
+}
+
+export type LoadStatus = 'ok' | 'new' | 'recovered' | 'newer-version' | 'unavailable'
+
+/**
+ * Read progress. `readOnly` is true when the stored data comes from a newer app version
+ * (e.g. an old cached copy opened after an update): we show it but never write over it.
+ */
+export function loadProgressFrom(store: Storage | null): { progress: Progress; status: LoadStatus; readOnly: boolean; dropped: number } {
+  const r = readKey(PROGRESS_KEY, store)
+  if (r.status === 'missing') return { progress: empty(), status: 'new', readOnly: false, dropped: 0 }
+  if (r.status === 'unavailable') return { progress: empty(), status: 'unavailable', readOnly: false, dropped: 0 }
+  if (r.status === 'corrupt') {
+    quarantine(PROGRESS_KEY, r.raw, 'unreadable JSON: ' + r.error, store)
+    return { progress: empty(), status: 'recovered', readOnly: false, dropped: 1 }
+  }
+  const v = isObj(r.value) ? r.value.v : undefined
+  if (typeof v === 'number' && v > PROGRESS_VERSION) {
+    const { progress, dropped } = sanitizeProgress(r.value)
+    return { progress, status: 'newer-version', readOnly: true, dropped }
+  }
+  // v1 is the only version so far; future migrations go here (v1 → v2 → …).
+  const { progress, dropped } = sanitizeProgress(r.value)
+  if (dropped) quarantine(PROGRESS_KEY, r.raw, `${dropped} invalid entr${dropped === 1 ? 'y' : 'ies'} dropped while loading`, store)
+  return { progress, status: dropped ? 'recovered' : 'ok', readOnly: false, dropped }
+}
+
+export function loadProgress(): Progress {
+  return loadProgressFrom(safeStorage()).progress
 }
 
 function save(p: Progress): boolean {
+  return writeKey(PROGRESS_KEY, p)
+}
+
+/** Parse pasted text: a progress export, or a full raw backup from the recovery screen. */
+export function parseImport(json: string): { ok: true; progress: Progress; dropped: number; feedbackRaw?: string } | { ok: false; error: string } {
+  let x: unknown
   try {
-    localStorage.setItem(KEY, JSON.stringify(p))
-    return true
+    x = JSON.parse(json)
   } catch {
-    return false
+    return { ok: false, error: 'That is not valid JSON. Paste the whole exported text.' }
   }
+  let feedbackRaw: string | undefined
+  if (isObj(x) && x.quantscrollRawBackup === 1 && isObj(x.keys)) {
+    const keys = x.keys as Record<string, unknown>
+    feedbackRaw = typeof keys['quantscroll.feedback.v2'] === 'string' ? (keys['quantscroll.feedback.v2'] as string) : undefined
+    const raw = keys[PROGRESS_KEY]
+    if (typeof raw !== 'string') return { ok: false, error: 'This backup has no progress in it.' }
+    try {
+      x = JSON.parse(raw)
+    } catch {
+      return { ok: false, error: 'The progress inside this backup is damaged.' }
+    }
+  }
+  if (!isObj(x) || !('seen' in x || 'attempts' in x || 'srs' in x)) return { ok: false, error: 'That does not look like QuantScroll progress data.' }
+  if (typeof x.v === 'number' && x.v > PROGRESS_VERSION) return { ok: false, error: 'This export comes from a newer version of QuantScroll. Update the app first.' }
+  const { progress, dropped } = sanitizeProgress(x)
+  return { ok: true, progress, dropped, feedbackRaw }
 }
 
 // ---------------------------------------------------------------- derived learner model
@@ -113,25 +195,51 @@ interface Store {
   toggleBookmark: (id: string) => void
   answer: (q: string, c: string, ok: boolean, conf: Confidence) => void
   setLab: (id: string, patch: Partial<LabState>) => void
+  /** where the stored data came from on load; drives the recovery banner */
+  loadStatus: LoadStatus
+  readOnly: boolean
   reset: () => void
-  importJSON: (json: string) => boolean
+  importJSON: (json: string) => { ok: boolean; message: string }
 }
 
 const Ctx = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [p, setP] = useState<Progress>(loadProgress)
-  const [persisted, setPersisted] = useState(true)
+  const [init] = useState(() => {
+    const store = safeStorage()
+    const r = loadProgressFrom(store)
+    if (!r.readOnly) dailySnapshot(APP_VERSION, Date.now(), store)
+    return r
+  })
+  const [p, setP] = useState<Progress>(init.progress)
+  const [persisted, setPersisted] = useState(init.status !== 'unavailable')
   const first = useRef(true)
+  const latest = useRef(p)
+  latest.current = p
 
   useEffect(() => {
     if (first.current) {
       first.current = false
       return
     }
+    if (init.readOnly) return
     const t = setTimeout(() => setPersisted(save(p)), 150)
     return () => clearTimeout(t)
-  }, [p])
+  }, [p, init.readOnly])
+
+  // iPadOS can kill a backgrounded app without warning: flush the debounced save immediately
+  useEffect(() => {
+    if (init.readOnly) return
+    const flush = () => {
+      if (document.visibilityState === 'hidden') save(latest.current)
+    }
+    document.addEventListener('visibilitychange', flush)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', flush)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [init.readOnly])
 
   const markSeen = useCallback((id: string, level = 0) => {
     setP((s) => {
@@ -167,22 +275,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const reset = useCallback(() => setP(empty()), [])
-
-  const importJSON = useCallback((json: string) => {
-    try {
-      const x = JSON.parse(json) as Progress
-      if (x.v !== 1 || typeof x.seen !== 'object') return false
-      const known = new Set(concepts.map((c) => c.id))
-      x.bookmarks = (x.bookmarks ?? []).filter((b) => known.has(b))
-      setP({ ...empty(), ...x })
-      return true
-    } catch {
-      return false
-    }
+  const reset = useCallback(() => {
+    save(latest.current)
+    takeSnapshot('before reset', APP_VERSION)
+    setP(empty())
   }, [])
 
-  const value = useMemo(() => ({ p, persisted, markSeen, toggleBookmark, answer, setLab, reset, importJSON }), [p, persisted, markSeen, toggleBookmark, answer, setLab, reset, importJSON])
+  const importJSON = useCallback((json: string) => {
+    const r = parseImport(json)
+    if (!r.ok) return { ok: false, message: r.error }
+    save(latest.current)
+    takeSnapshot('before import', APP_VERSION)
+    if (r.feedbackRaw) {
+      try {
+        localStorage.setItem('quantscroll.feedback.v2', r.feedbackRaw)
+      } catch {
+        /* ignore */
+      }
+    }
+    setP(r.progress)
+    const extra = r.dropped ? ` ${r.dropped} damaged entr${r.dropped === 1 ? 'y was' : 'ies were'} skipped.` : ''
+    return { ok: true, message: `Imported. Your previous progress was saved as a backup.${extra}${r.feedbackRaw ? ' Comments restored too; reload to see them.' : ''}` }
+  }, [])
+
+  const value = useMemo(() => ({ p, persisted, loadStatus: init.status, readOnly: init.readOnly, markSeen, toggleBookmark, answer, setLab, reset, importJSON }), [p, persisted, init, markSeen, toggleBookmark, answer, setLab, reset, importJSON])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

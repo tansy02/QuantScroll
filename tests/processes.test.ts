@@ -124,3 +124,15 @@ describe('Kalman hedge ratio', () => {
     expect(corr(x.slice(1), x.slice(0, -1))).toBeCloseTo(0.6, 1)
   })
 })
+
+describe('HMM numerical robustness', () => {
+  it('a far outlier does not underflow the filter to NaN', async () => {
+    const { hmmFilterSmooth } = await import('../src/lib/processes')
+    const y = [0.1, -0.3, 60, 0.2, -0.1]
+    const r = hmmFilterSmooth(y, { p00: 0.98, p11: 0.95, mu: [0, 0], sd: [0.5, 1] })
+    for (const v of [...r.filtered, ...r.smoothed]) expect(Number.isFinite(v)).toBe(true)
+    expect(Number.isFinite(r.logLik)).toBe(true)
+    expect(r.filtered[2]).toBeGreaterThan(0.99) // the outlier belongs to the wider regime
+  })
+})
+

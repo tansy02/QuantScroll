@@ -44,7 +44,7 @@ export const lab: LabExperiment[] = [
       { label: '4 · Weakly cointegrated, short sample', params: { mode: 'coint', kappa: 0.01, n: 250 } },
     ],
     protocol: [
-      { title: 'State the null', md: r`$H_0$: no cointegration (the Engle–Granger residual has a unit root). Decide **before** running: you will reject if the ADF statistic is below $-3.34$.` },
+      { title: 'State the null', md: r`$H_0$: no cointegration (the Engle–Granger residual has a unit root). Decide **before** running: you will reject if the ADF statistic is below the Engle–Granger 5% critical value (about $-3.34$ for long samples, $-3.40$ at 100 observations).` },
       { title: 'Run preset 1 ten times', md: r`Use "New sample". Record the level correlation and whether the test rejects. How many of ten show $|\text{corr}|>0.5$? How many reject?` },
       { title: 'Run preset 2', md: r`High return correlation. Does the spread stay bounded? Count rejections over ten samples.` },
       { title: 'Run presets 3 and 4', md: r`A genuine leash. How often does the test detect it with 500 observations, and with a weak leash in 250? That is the test's **power**.` },

@@ -67,9 +67,25 @@ export interface Concept {
   citations: Citation[]
 }
 
+/**
+ * What a question measures (see AUDIT.md, "Learning effectiveness"):
+ * - recognition: recall a definition, fact or named result
+ * - reasoning:   carry out a derivation or calculation
+ * - prediction:  commit to what a model or simulation will do before seeing it
+ * - transfer:    apply the idea to an unfamiliar, practical research situation
+ */
+export type Skill = 'recognition' | 'reasoning' | 'prediction' | 'transfer'
+export const SKILLS: { id: Skill; label: string }[] = [
+  { id: 'recognition', label: 'Recognition' },
+  { id: 'reasoning', label: 'Mathematical reasoning' },
+  { id: 'prediction', label: 'Prediction' },
+  { id: 'transfer', label: 'Transfer' },
+]
+
 export interface Challenge {
   id: string
   concept: string
+  skill: Skill
   /** 'predict' questions show a simulation after the reveal */
   kind: 'mcq' | 'predict' | 'numeric'
   prompt: Md

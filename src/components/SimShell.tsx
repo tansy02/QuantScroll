@@ -1,3 +1,4 @@
+import { FeedbackButton } from './Feedback'
 import { useEffect, useMemo, useState } from 'react'
 import { SIMS } from '../sims/registry'
 import { defaults, type ParamSpec, type Params } from '../sims/types'
@@ -83,9 +84,11 @@ export interface SimShellProps {
   /** controlled params (Research Lab presets) */
   params?: Params
   onParamsChange?: (p: Params) => void
+  /** concept this simulation is shown in, recorded with feedback */
+  conceptId?: string
 }
 
-export function SimShell({ simId, initial, compact = false, params: controlled, onParamsChange }: SimShellProps) {
+export function SimShell({ simId, initial, compact = false, params: controlled, onParamsChange, conceptId }: SimShellProps) {
   const def = SIMS[simId]
   const base = useMemo(() => ({ ...defaults(def), ...(initial ?? {}) }), [def, initial])
   const [own, setOwn] = useState<Params>(base)
@@ -142,6 +145,7 @@ export function SimShell({ simId, initial, compact = false, params: controlled, 
           >
             Reset
           </button>
+          <FeedbackButton size="sm" target={() => ({ type: 'simulation', simId, conceptId, seed, params: { ...committed } })} label={def.title} context="this simulation (current settings are attached)" />
         </div>
       </div>
       {showModel && (

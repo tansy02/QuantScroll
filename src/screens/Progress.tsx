@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { concepts, conceptById } from '../content'
 import { DOMAINS, type DomainId } from '../content/schema'
 import { DAY } from '../lib/srs'
-import { dueConcepts, mastery, popcount, recentAccuracy, status, useStore } from '../state/store'
+import { dueConcepts, mastery, popcount, PROGRESS_VERSION, recentAccuracy, status, useStore } from '../state/store'
+import { listRecovery, listSnapshots, rawStorageDump, restoreSnapshot, type Snapshot } from '../state/persist'
+import { challenges } from '../content/challenges'
+import { SKILLS } from '../content/schema'
 import { go } from '../state/router'
 import { Md } from '../components/Rich'
 import { IBookmark } from '../components/Icons'
@@ -73,11 +76,7 @@ export function Saved() {
 }
 
 export function ProgressScreen() {
-  const { p, persisted, reset, importJSON } = useStore()
-  const [confirm, setConfirm] = useState(false)
-  const [io, setIo] = useState<'none' | 'export' | 'import'>('none')
-  const [txt, setTxt] = useState('')
-  const [msg, setMsg] = useState('')
+  const { p } = useStore()
   const now = Date.now()
 
   const seen = Object.keys(p.seen).length
@@ -87,6 +86,11 @@ export function ProgressScreen() {
   const due = dueConcepts(p, now).filter((id) => p.seen[id])
   const week = Array.from({ length: 7 }, (_, d) => Object.values(p.srs).filter((c) => c.due > now + d * DAY && c.due <= now + (d + 1) * DAY).length)
   const doms = [...new Set(concepts.map((c) => c.domain))].sort() as DomainId[]
+  const skillOf = new Map(challenges.map((q) => [q.id, q.skill]))
+  const bySkill = SKILLS.map((k) => {
+    const a = p.attempts.filter((x) => skillOf.get(x.q) === k.id)
+    return { ...k, n: a.length, acc: a.length ? a.filter((x) => x.ok).length / a.length : 0, bank: challenges.filter((q) => q.skill === k.id).length }
+  })
   const calib = ([1, 2, 3] as const).map((c) => {
     const a = p.attempts.filter((x) => x.conf === c)
     return { c, n: a.length, acc: a.length ? a.filter((x) => x.ok).length / a.length : 0 }
@@ -129,6 +133,13 @@ export function ProgressScreen() {
             ))}
           </div>
           <p className="mt-3 text-[12.5px] text-faint">Accuracy at each stated confidence ({calib.map((b) => b.n).join(' / ')} answers). If you are well calibrated, the bars rise from top to bottom.</p>
+          <h3 className="mt-5 mb-2 font-display text-[16px] font-bold text-ink">By kind of thinking</h3>
+          <div className="space-y-2.5">
+            {bySkill.map((b) => (
+              <Bar key={b.id} label={b.label} value={b.acc} note={b.n ? `${Math.round(100 * b.acc)}%` : '—'} color="var(--color-s7)" />
+            ))}
+          </div>
+          <p className="mt-3 text-[12.5px] text-faint">Recognition = recalling a result; reasoning = deriving or calculating; prediction = committing before the simulation; transfer = applying it to an unfamiliar research situation. Answers: {bySkill.map((b) => b.n).join(' / ')}; questions in the bank: {bySkill.map((b) => b.bank).join(' / ')}.</p>
           <h3 className="mt-5 mb-2 font-display text-[16px] font-bold text-ink">Reviews coming up <span className="font-sans text-[12.5px] font-normal text-faint">(by days from now)</span></h3>
           <div className="flex items-end gap-1.5" style={{ height: 70 }} aria-label="Reviews due in each of the next 7 days">
             {week.map((v, i) => {
@@ -193,38 +204,102 @@ export function ProgressScreen() {
         </ul>
       </section>
 
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
-        <h2 className="mb-1 font-display text-[18px] font-bold text-ink">Your data</h2>
-        <p className="text-[14px] text-muted">
-          Progress is stored only in this browser{persisted ? '.' : ', but this browser is refusing storage right now, so it will be lost when you close the page.'} Nothing is sent anywhere.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button onClick={() => { setIo('export'); setTxt(JSON.stringify(p)); setMsg('') }} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-ink hover:border-accent">Export</button>
-          <button onClick={() => { setIo('import'); setTxt(''); setMsg('') }} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-ink hover:border-accent">Import</button>
-          {!confirm ? (
-            <button onClick={() => setConfirm(true)} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-muted hover:text-bad">Reset all progress</button>
-          ) : (
-            <span className="flex items-center gap-2">
-              <span className="text-[14px] text-bad">Erase everything? This cannot be undone.</span>
-              <button onClick={() => { reset(); setConfirm(false) }} className="min-h-10 rounded-full bg-bad px-4 text-[14px] font-semibold text-bg">Erase</button>
-              <button onClick={() => setConfirm(false)} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-muted">Cancel</button>
-            </span>
-          )}
-        </div>
-        {io !== 'none' && (
-          <div className="mt-3">
-            <textarea value={txt} readOnly={io === 'export'} onChange={(e) => setTxt(e.target.value)} rows={4} aria-label={io === 'export' ? 'Exported progress JSON' : 'Paste progress JSON'} className="w-full rounded-xl border border-line bg-raised p-3 font-mono text-[12.5px] text-ink outline-none focus:border-accent" placeholder="Paste exported JSON here" />
-            <div className="mt-2 flex items-center gap-2">
-              {io === 'export' ? (
-                <button onClick={async () => { try { await navigator.clipboard.writeText(txt); setMsg('Copied to clipboard.') } catch { setMsg('Copy blocked: select the text and copy it manually.') } }} className="min-h-10 rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink">Copy</button>
-              ) : (
-                <button onClick={() => setMsg(importJSON(txt) ? 'Imported.' : 'That does not look like QuantScroll progress data.')} className="min-h-10 rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink">Import</button>
-              )}
-              <span className="text-[13px] text-muted">{msg}</span>
-            </div>
-          </div>
-        )}
-      </section>
+      <DataSection />
     </Screen>
+  )
+}
+
+function DataSection() {
+  const { p, persisted, readOnly, loadStatus, reset, importJSON } = useStore()
+  const [confirm, setConfirm] = useState(false)
+  const [io, setIo] = useState<'none' | 'export' | 'import'>('none')
+  const [txt, setTxt] = useState('')
+  const [msg, setMsg] = useState('')
+  const [snaps, setSnaps] = useState<Snapshot[]>(() => listSnapshots())
+  const [restoreAt, setRestoreAt] = useState<number | null>(null)
+  const recovery = listRecovery()
+  const copy = async (t: string) => {
+    try {
+      await navigator.clipboard.writeText(t)
+      setMsg('Copied to clipboard.')
+    } catch {
+      setMsg('Copy blocked: select the text and copy it manually.')
+    }
+  }
+  const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return (
+    <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
+      <h2 className="mb-1 font-display text-[18px] font-bold text-ink">Your data</h2>
+      <p className="text-[14px] text-muted">
+        Progress and comments are stored only on this device{persisted ? '.' : ', but this browser is refusing storage right now, so changes will be lost when you close the app. Export a backup now.'} Nothing is sent anywhere. A backup snapshot is kept automatically each day and before any import, reset or restore.
+      </p>
+      {readOnly && <p className="mt-2 rounded-xl border border-warn/50 bg-warn/10 p-3 text-[14px] text-ink">Your saved progress was written by a newer version of QuantScroll. This copy is showing it read-only and will not overwrite it. Close and reopen the app to load the update.</p>}
+      {loadStatus === 'recovered' && <p className="mt-2 rounded-xl border border-warn/50 bg-warn/10 p-3 text-[14px] text-ink">Some saved data could not be read when the app started. A verbatim copy was kept under "Recovery copies" below.</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button onClick={() => { setIo('export'); setTxt(rawStorageDump()); setMsg('') }} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-ink hover:border-accent">Export full backup</button>
+        <button onClick={() => { setIo('import'); setTxt(''); setMsg('') }} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-ink hover:border-accent">Import</button>
+        {!confirm ? (
+          <button onClick={() => setConfirm(true)} disabled={readOnly} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-muted hover:text-bad disabled:opacity-40">Reset all progress</button>
+        ) : (
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-[14px] text-bad">Erase progress? A backup snapshot is kept first.</span>
+            <button onClick={() => { reset(); setConfirm(false); setSnaps(listSnapshots()) }} className="min-h-10 rounded-full bg-bad px-4 text-[14px] font-semibold text-bg">Erase</button>
+            <button onClick={() => setConfirm(false)} className="min-h-10 rounded-full border border-line px-4 text-[14px] text-muted">Cancel</button>
+          </span>
+        )}
+      </div>
+      {io !== 'none' && (
+        <div className="mt-3">
+          <textarea value={txt} readOnly={io === 'export'} onChange={(e) => setTxt(e.target.value)} rows={4} aria-label={io === 'export' ? 'Exported backup JSON' : 'Paste progress or backup JSON'} className="w-full rounded-xl border border-line bg-raised p-3 font-mono text-[12.5px] text-ink outline-none focus:border-accent" placeholder="Paste an exported backup or progress JSON here" />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {io === 'export' ? (
+              <button onClick={() => copy(txt)} className="min-h-10 rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink">Copy</button>
+            ) : (
+              <button onClick={() => { const r = importJSON(txt); setMsg(r.message); setSnaps(listSnapshots()) }} disabled={readOnly} className="min-h-10 rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink disabled:opacity-40">Import</button>
+            )}
+            <span className="text-[13px] text-muted">{msg}</span>
+          </div>
+        </div>
+      )}
+      <details className="mt-4">
+        <summary className="cursor-pointer text-[14px] text-muted">Automatic backups ({snaps.length})</summary>
+        {snaps.length === 0 ? (
+          <p className="mt-2 text-[13.5px] text-faint">None yet. One is made each day you open the app.</p>
+        ) : (
+          <ul className="mt-2 space-y-1.5">
+            {[...snaps].reverse().map((sn) => (
+              <li key={sn.at} className="flex flex-wrap items-center gap-2 text-[14px]">
+                <span className="text-ink">{when(sn.at)}</span>
+                <span className="text-faint">{sn.reason} · v{sn.appVersion}</span>
+                {restoreAt === sn.at ? (
+                  <span className="ml-auto flex items-center gap-1">
+                    <button onClick={() => { if (restoreSnapshot(sn, __APP_VERSION__)) location.reload(); else setMsg('Restore failed: storage refused the write.') }} className="min-h-9 rounded-full bg-accent px-3 text-[13.5px] font-semibold text-accent-ink">Restore and reload</button>
+                    <button onClick={() => setRestoreAt(null)} className="min-h-9 rounded-full px-3 text-[13.5px] text-muted">Cancel</button>
+                  </span>
+                ) : (
+                  <button onClick={() => setRestoreAt(sn.at)} disabled={readOnly} className="ml-auto min-h-9 rounded-full border border-line px-3 text-[13.5px] text-muted hover:text-ink disabled:opacity-40">Restore…</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-[12.5px] text-faint">Restoring replaces current progress and comments with the snapshot; the current state is snapshotted first, so a restore can itself be undone.</p>
+      </details>
+      {recovery.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[14px] text-warn">Recovery copies ({recovery.length})</summary>
+          <ul className="mt-2 space-y-1.5 text-[14px]">
+            {recovery.map((r) => (
+              <li key={r.at} className="flex flex-wrap items-center gap-2">
+                <span className="text-ink">{when(r.at)}</span>
+                <span className="text-faint">{r.key.replace('quantscroll.', '')}: {r.reason}</span>
+                <button onClick={() => copy(r.raw)} className="ml-auto min-h-9 rounded-full border border-line px-3 text-[13.5px] text-muted hover:text-ink">Copy raw data</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="mt-3 font-mono text-[12px] text-faint">{`Progress schema v${PROGRESS_VERSION} · ${p.attempts.length} answers stored`}</p>
+    </section>
   )
 }

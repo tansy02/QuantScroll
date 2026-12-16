@@ -1,7 +1,10 @@
 // Stochastic processes used by the simulations. Each generator states its model
 // exactly so the chart and the equations on the card describe the same thing.
 import { RNG } from './rng'
-import { linreg, normPdf } from './stats'
+import { linreg } from './stats'
+
+const LOG_SQRT2PI = 0.5 * Math.log(2 * Math.PI)
+const logNormPdf = (x: number, mu: number, sd: number) => -0.5 * ((x - mu) / sd) ** 2 - Math.log(sd) - LOG_SQRT2PI
 
 /** Arithmetic random walk S_k = S_0 + Σ (μ + σ ε_i), ε_i ~ N(0,1). Returns n+1 points. */
 export function randomWalk(rng: RNG, n: number, sigma = 1, drift = 0, s0 = 0): Float64Array {
@@ -158,8 +161,17 @@ export function hmmFilterSmooth(y: ArrayLike<number>, m: HMM2): { filtered: Floa
   const alpha: number[][] = []
   const c: number[] = []
   let logLik = 0
+  // Emission densities are scaled by a per-step constant k_t (the larger of the two) so a
+  // far outlier cannot underflow both to 0 and turn every later probability into NaN.
+  // The scale cancels in the normalised filter/smoother; logLik adds log k_t back.
+  const emis = (v: number): [number, number, number] => {
+    const l0 = logNormPdf(v, m.mu[0], m.sd[0]), l1 = logNormPdf(v, m.mu[1], m.sd[1])
+    const k = Math.max(l0, l1)
+    return [Math.exp(l0 - k), Math.exp(l1 - k), k]
+  }
   for (let t = 0; t < n; t++) {
-    const b = [normPdf(y[t], m.mu[0], m.sd[0]), normPdf(y[t], m.mu[1], m.sd[1])]
+    const [e0, e1, lk] = emis(y[t])
+    const b = [e0, e1]
     let a0: number, a1: number
     if (t === 0) {
       a0 = init[0] * b[0]
@@ -171,7 +183,7 @@ export function hmmFilterSmooth(y: ArrayLike<number>, m: HMM2): { filtered: Floa
     }
     const s = a0 + a1
     c.push(s)
-    logLik += Math.log(s)
+    logLik += Math.log(s) + lk
     alpha.push([a0 / s, a1 / s])
   }
   const filtered = new Float64Array(n)
@@ -180,7 +192,8 @@ export function hmmFilterSmooth(y: ArrayLike<number>, m: HMM2): { filtered: Floa
   const beta: number[][] = new Array(n)
   beta[n - 1] = [1, 1]
   for (let t = n - 2; t >= 0; t--) {
-    const b = [normPdf(y[t + 1], m.mu[0], m.sd[0]), normPdf(y[t + 1], m.mu[1], m.sd[1])]
+    const [e0, e1] = emis(y[t + 1])
+    const b = [e0, e1]
     const nb = beta[t + 1]
     const b0 = (A[0][0] * b[0] * nb[0] + A[0][1] * b[1] * nb[1]) / c[t + 1]
     const b1 = (A[1][0] * b[0] * nb[0] + A[1][1] * b[1] * nb[1]) / c[t + 1]

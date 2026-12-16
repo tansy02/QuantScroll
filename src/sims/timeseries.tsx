@@ -1,6 +1,6 @@
 import { RNG, hashSeed } from '../lib/rng'
 import { fitOU, garch, garchKurtosis, hmmFilterSmooth, kalmanHedge, ouMoments, ouPath, simulateHMM } from '../lib/processes'
-import { acf, adf, corr, diff, EG_CRIT_5, histogram, kurtosis, linreg, mean, std, variance } from '../lib/stats'
+import { acf, adf, adfCrit5, corr, diff, histogram, kurtosis, linreg, mean, std, variance } from '../lib/stats'
 import { pairsBacktest } from '../lib/experiments'
 import { BarChart, Histogram, LineChart, fmt, type LineSeries, type Shade } from '../components/charts/Chart'
 import { bool, defineSim, num, str } from './types'
@@ -58,7 +58,7 @@ export const cointSim = defineSim({
       cors[j] = corr(U, V)
     }
     return {
-      x, y, mode, resid: reg.resid, beta: reg.b, adf: a.stat,
+      x, y, mode, resid: reg.resid, beta: reg.b, adf: a.stat, crit: adfCrit5(a.nobs, 2),
       corrLevels: corr(x, y), corrRet: corr(diff(x), diff(y)), residSd: std(reg.resid),
       cors: histogram(cors, -1, 1, 20), bigCor: Array.from(cors).filter((c) => Math.abs(c) > 0.5).length / 400,
     }
@@ -85,12 +85,12 @@ export const cointSim = defineSim({
     )
   },
   readouts: (r) => {
-    const coint = r.adf < EG_CRIT_5
+    const coint = r.adf < r.crit
     const out = [
       { label: 'Correlation of price levels', value: fmt(r.corrLevels, 2) },
       { label: 'Correlation of daily changes', value: fmt(r.corrRet, 2) },
       { label: 'OLS hedge ratio β̂', value: fmt(r.beta, 3) },
-      { label: 'ADF t-stat on residuals', value: fmt(r.adf, 2), theory: '5% crit. −3.34' },
+      { label: 'ADF t-stat on residuals', value: fmt(r.adf, 2), theory: `5% crit. ${fmt(r.crit, 2).replace('-', '−')}`, hint: 'Engle–Granger critical value for this sample size (MacKinnon 2010)' },
       { label: 'Reject "no cointegration" at 5%?', value: coint ? 'Yes' : 'No', tone: coint ? ('good' as const) : ('bad' as const) },
     ]
     if (r.mode === 'independent') out.push({ label: 'Independent pairs with |corr| > 0.5', value: pct(r.bigCor, 0) })
@@ -190,7 +190,10 @@ export const pairsSim = defineSim({
     s[0] = rng.normal()
     for (let t = 1; t < n; t++) s[t] = (brk && t >= 600 ? s[t - 1] + 0.04 : phi * s[t - 1]) + se * rng.normal()
     const r = pairsBacktest(s, num(p, 'entry'), num(p, 'exit'), num(p, 'stop'), num(p, 'lookback'), num(p, 'cost'))
-    return { s, ...r, brk, afterBreak: brk ? r.net[n - 1] - r.net[599] : NaN }
+    const entry = num(p, 'entry'), exit = num(p, 'exit'), stop = num(p, 'stop')
+    // Some slider combinations make the rule degenerate; say so instead of showing odd numbers.
+    const warn = entry >= stop ? 'Entry ≥ stop: the rule can never open a trade' : exit >= entry ? 'Exit ≥ entry: trades close on the next day (churn)' : ''
+    return { s, ...r, brk, warn, afterBreak: brk ? r.net[n - 1] - r.net[599] : NaN }
   },
   View({ r, p, compact }) {
     const e = num(p, 'entry'), x = num(p, 'exit'), st = num(p, 'stop')
@@ -225,6 +228,7 @@ export const pairsSim = defineSim({
       { label: 'Max drawdown', value: fmt(r.mddNet, 1) },
     ]
     if (r.brk) out.push({ label: 'Net P&L after the break', value: fmt(r.afterBreak, 1), tone: r.afterBreak > 0 ? 'good' : 'bad' })
+    if (r.warn) out.push({ label: 'Rule check', value: r.warn, tone: 'bad' })
     return out
   },
 })

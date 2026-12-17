@@ -4,6 +4,7 @@ import { conceptById, lab, labById } from '../content'
 import { SIMS } from '../sims/registry'
 import { defaults, type Params } from '../sims/types'
 import { useStore } from '../state/store'
+import { NoTerms } from '../state/glossary'
 import { go } from '../state/router'
 import { Blocks, EpistemicTag, Md } from '../components/Rich'
 import { SimShell } from '../components/SimShell'
@@ -23,7 +24,9 @@ export function LabList() {
               <span className="text-[13px] text-faint">Experiment {i + 1}</span>
               <span className="mt-1 font-display text-[20px] leading-tight font-bold text-ink">{e.title}</span>
               <span className="prose-q mt-1 flex-1 text-[14.5px] text-muted">
-                <Md md={e.question} />
+                <NoTerms>
+                  <Md md={e.question} />
+                </NoTerms>
               </span>
               <span className="mt-3 text-[13px] text-faint">
                 {n}/{e.protocol.length} protocol steps done{st?.prediction ? ' · prediction recorded' : ''}
@@ -106,7 +109,9 @@ function Experiment({ id }: { id: string }) {
                     <span>
                       <span className="block font-semibold text-ink">{s.title}</span>
                       <span className="prose-q block text-[14px] text-muted">
-                        <Md md={s.md} />
+                        <NoTerms>
+                          <Md md={s.md} />
+                        </NoTerms>
                       </span>
                     </span>
                   </button>

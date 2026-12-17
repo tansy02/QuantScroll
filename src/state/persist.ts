@@ -83,8 +83,8 @@ export interface Snapshot {
   data: Record<string, string>
 }
 
-/** Keys that make up the user's state (progress + feedback). */
-export const STATE_KEYS = [PREFIX + 'progress.v1', PREFIX + 'feedback.v2', PREFIX + 'feedback.v1']
+/** Keys that make up the user's state (progress, feedback, saved glossary terms). */
+export const STATE_KEYS = [PREFIX + 'progress.v1', PREFIX + 'feedback.v2', PREFIX + 'feedback.v1', PREFIX + 'glossary.v1']
 
 export function listSnapshots(store: Storage | null = safeStorage()): Snapshot[] {
   const r = readKey(SNAP_KEY, store)

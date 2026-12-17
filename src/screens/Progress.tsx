@@ -10,6 +10,8 @@ import { go } from '../state/router'
 import { Md } from '../components/Rich'
 import { IBookmark } from '../components/Icons'
 import { Screen } from './Practice'
+import { termById } from '../content/glossary-index'
+import { useGlossary } from '../state/glossary'
 
 function rel(ms: number) {
   const d = ms - Date.now()
@@ -34,8 +36,27 @@ function Bar({ label, value, note, color = 'var(--color-accent)' }: { label: str
 export function Saved() {
   const { p, toggleBookmark } = useStore()
   const list = p.bookmarks.map((id) => conceptById[id]).filter(Boolean)
+  const g = useGlossary()
+  const terms = g.saved.map((id) => termById[id]).filter(Boolean)
   return (
     <Screen title="Saved concepts" sub="Cards you bookmarked from the feed or a concept page (press b on desktop).">
+      {terms.length > 0 && (
+        <section className="mb-6">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="font-display text-[18px] font-bold text-ink">Saved terms</h2>
+            <button onClick={() => go({ name: 'glossary' })} className="text-[13.5px] text-muted underline decoration-dotted underline-offset-2 hover:text-ink">
+              Open glossary
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {terms.map((t) => (
+              <button key={t.id} onClick={() => g.show(t.id)} className="min-h-10 rounded-full border border-line bg-surface px-3.5 text-[14px] text-ink hover:border-accent">
+                {t.term}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line p-6 text-muted">
           Nothing saved yet. Use the <IBookmark size={16} className="inline align-[-3px]" /> button on any card.

@@ -54,3 +54,9 @@ export const IComment = ({ size, ...p }: P) => (
 export const IThumb = ({ size, down, ...p }: P & { down?: boolean }) => (
   <svg {...base(size)} {...p} style={down ? { transform: 'rotate(180deg)' } : undefined}><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.2 2.6L12.5 9H18a2 2 0 0 1 2 2.3l-1.2 6.8A2.2 2.2 0 0 1 16.6 20H7" /></svg>
 )
+export const IBook = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v16H5.5A1.5 1.5 0 0 0 4 20.5zM20 4.5A1.5 1.5 0 0 0 18.5 3H13v16h5.5a1.5 1.5 0 0 1 1.5 1.5z" /><path d="M4 20.5V4.5M20 20.5V4.5" /></svg>
+)
+export const ISearch = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+)

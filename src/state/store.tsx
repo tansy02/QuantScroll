@@ -117,7 +117,7 @@ function save(p: Progress): boolean {
 }
 
 /** Parse pasted text: a progress export, or a full raw backup from the recovery screen. */
-export function parseImport(json: string): { ok: true; progress: Progress; dropped: number; feedbackRaw?: string } | { ok: false; error: string } {
+export function parseImport(json: string): { ok: true; progress: Progress; dropped: number; feedbackRaw?: string; glossaryRaw?: string } | { ok: false; error: string } {
   let x: unknown
   try {
     x = JSON.parse(json)
@@ -125,9 +125,11 @@ export function parseImport(json: string): { ok: true; progress: Progress; dropp
     return { ok: false, error: 'That is not valid JSON. Paste the whole exported text.' }
   }
   let feedbackRaw: string | undefined
+  let glossaryRaw: string | undefined
   if (isObj(x) && x.quantscrollRawBackup === 1 && isObj(x.keys)) {
     const keys = x.keys as Record<string, unknown>
     feedbackRaw = typeof keys['quantscroll.feedback.v2'] === 'string' ? (keys['quantscroll.feedback.v2'] as string) : undefined
+    glossaryRaw = typeof keys['quantscroll.glossary.v1'] === 'string' ? (keys['quantscroll.glossary.v1'] as string) : undefined
     const raw = keys[PROGRESS_KEY]
     if (typeof raw !== 'string') return { ok: false, error: 'This backup has no progress in it.' }
     try {
@@ -139,7 +141,7 @@ export function parseImport(json: string): { ok: true; progress: Progress; dropp
   if (!isObj(x) || !('seen' in x || 'attempts' in x || 'srs' in x)) return { ok: false, error: 'That does not look like QuantScroll progress data.' }
   if (typeof x.v === 'number' && x.v > PROGRESS_VERSION) return { ok: false, error: 'This export comes from a newer version of QuantScroll. Update the app first.' }
   const { progress, dropped } = sanitizeProgress(x)
-  return { ok: true, progress, dropped, feedbackRaw }
+  return { ok: true, progress, dropped, feedbackRaw, glossaryRaw }
 }
 
 // ---------------------------------------------------------------- derived learner model
@@ -286,16 +288,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!r.ok) return { ok: false, message: r.error }
     save(latest.current)
     takeSnapshot('before import', APP_VERSION)
-    if (r.feedbackRaw) {
+    for (const [k, raw] of [['quantscroll.feedback.v2', r.feedbackRaw], ['quantscroll.glossary.v1', r.glossaryRaw]] as const) {
+      if (!raw) continue
       try {
-        localStorage.setItem('quantscroll.feedback.v2', r.feedbackRaw)
+        localStorage.setItem(k, raw)
       } catch {
         /* ignore */
       }
     }
     setP(r.progress)
     const extra = r.dropped ? ` ${r.dropped} damaged entr${r.dropped === 1 ? 'y was' : 'ies were'} skipped.` : ''
-    return { ok: true, message: `Imported. Your previous progress was saved as a backup.${extra}${r.feedbackRaw ? ' Comments restored too; reload to see them.' : ''}` }
+    return { ok: true, message: `Imported. Your previous progress was saved as a backup.${extra}${r.feedbackRaw || r.glossaryRaw ? ' Comments and saved terms restored too; reload to see them.' : ''}` }
   }, [])
 
   const value = useMemo(() => ({ p, persisted, loadStatus: init.status, readOnly: init.readOnly, markSeen, toggleBookmark, answer, setLab, reset, importJSON }), [p, persisted, init, markSeen, toggleBookmark, answer, setLab, reset, importJSON])

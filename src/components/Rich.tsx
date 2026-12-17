@@ -1,7 +1,10 @@
 import katex from 'katex'
-import { Fragment, memo, useState, type ReactNode } from 'react'
+import { Fragment, memo, useContext, useState, type ReactNode } from 'react'
 import type { Block } from '../content/schema'
 import { EPISTEMIC } from '../content/schema'
+import { homeTerms, termById, termMatcher } from '../content/glossary-index'
+import { findTerms } from '../lib/terms'
+import { TermScopeCtx, useGlossaryOptional } from '../state/glossary'
 
 const cache = new Map<string, string>()
 
@@ -21,10 +24,62 @@ export const Tex = memo(function Tex({ tex, display = false }: { tex: string; di
 
 const TOKEN = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\*\*[^*]+?\*\*|\*[^*\s][^*]*?\*|`[^`]+?`)/g
 
+/** A tappable glossary term: dotted underline, opens the definition pop-up. */
+export function Term({ id, children }: { id: string; children: ReactNode }) {
+  const g = useGlossaryOptional()
+  if (!g) return <>{children}</>
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      className="term"
+      aria-label={`${typeof children === 'string' ? children : termById[id].term}: show definition`}
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        g.show(id)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          e.stopPropagation()
+          g.show(id)
+        }
+      }}
+    >
+      {children}
+    </span>
+  )
+}
+
 /** Inline rich text: $math$, $$display$$, **bold**, *italic*, `code`. Use \$ for a literal dollar. */
 export function Md({ md }: { md: string }) {
+  const scope = useContext(TermScopeCtx)
+  const g = useGlossaryOptional()
   const src = md.replace(/\\\$/g, '\u0000')
   const parts = src.split(TOKEN)
+  // link only the first mention of each term in this piece of text, to keep cards calm
+  const used = new Set<string>(scope.concept ? homeTerms[scope.concept] : undefined)
+  if (scope.exclude) used.add(scope.exclude)
+  const linkOn = scope.links && !!g
+  const text = (s: string, key: string): ReactNode => {
+    if (!linkOn) return s
+    const hits = findTerms(s, termMatcher).filter((h) => !used.has(h.id) && (used.add(h.id), true))
+    if (!hits.length) return s
+    const out: ReactNode[] = []
+    let at = 0
+    hits.forEach((h, j) => {
+      if (h.start > at) out.push(s.slice(at, h.start))
+      out.push(
+        <Term key={key + '-' + j} id={h.id}>
+          {s.slice(h.start, h.end)}
+        </Term>,
+      )
+      at = h.end
+    })
+    if (at < s.length) out.push(s.slice(at))
+    return out
+  }
   return (
     <>
       {parts.map((p, i) => {
@@ -32,10 +87,10 @@ export function Md({ md }: { md: string }) {
         const lit = (s: string) => s.replace(/\u0000/g, '$')
         if (p.startsWith('$$')) return <Tex key={i} tex={lit(p.slice(2, -2))} display />
         if (p.startsWith('$') && p.length > 2) return <Tex key={i} tex={lit(p.slice(1, -1))} />
-        if (p.startsWith('**')) return <strong key={i}>{lit(p.slice(2, -2))}</strong>
+        if (p.startsWith('**')) return <strong key={i}>{text(lit(p.slice(2, -2)), 'b' + i)}</strong>
         if (p.startsWith('`')) return <code key={i}>{lit(p.slice(1, -1))}</code>
-        if (p.startsWith('*') && p.endsWith('*') && p.length > 2) return <em key={i}>{lit(p.slice(1, -1))}</em>
-        return <Fragment key={i}>{lit(p)}</Fragment>
+        if (p.startsWith('*') && p.endsWith('*') && p.length > 2) return <em key={i}>{text(lit(p.slice(1, -1)), 'i' + i)}</em>
+        return <Fragment key={i}>{text(lit(p), 't' + i)}</Fragment>
       })}
     </>
   )

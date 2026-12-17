@@ -25,6 +25,7 @@ python3 scripts/make_reference.py   # regenerate the SciPy/statsmodels reference
 | Learning paths | The six paths from the brief, with demonstrated-understanding progress |
 | Knowledge map | Layered prerequisite DAG coloured by domain and mastery + full A–H syllabus |
 | Research lab | 4 guided experiments: correlation vs. cointegration, overfitting, momentum vs. mean reversion, cost of execution |
+| Glossary | 81 searchable terms (one-line definition, formula, tiny example), tappable underlined terms in card text open a pop-up, each entry lists the cards that use it, terms can be saved (`quantscroll.glossary.v1`) |
 | Persistence | `localStorage` (`quantscroll.progress.v1`), export/import JSON, reset |
 
 ## Architecture
@@ -42,6 +43,8 @@ tests/          vitest suites; fixtures/reference.json from SciPy/statsmodels
 ```
 
 **Adding a card:** add a `Concept` object to a `content/concepts-*.ts` file (rich text supports `$inline$`, `$$display$$`, `**bold**`), point `sim` at an existing simulation id or add a new `SimDef` to `sims/` and `sims/registry.ts`, add at least one challenge, and run `npm test` — the content suite checks that the sim exists, prerequisites form a DAG, challenge/preset parameters are valid, and every LaTeX fragment compiles.
+
+**Adding a glossary term:** add an entry to `content/glossary.ts`. `match` lists the phrasings that become tappable in card text (whole words; phrases with two capitals in a row, such as `OU`, only match in capitals). Avoid everyday words; give an ambiguous term a parenthetical name such as `Spread (pairs)` so only its listed phrasings link. `npm test` checks references, KaTeX, that no phrase belongs to two entries and that every entry is used by a card. Links are off inside quiz prompts and options (they could give the answer away) and inside buttons.
 
 **Recommendations** are deliberately rule-based and explained on every card: new discoveries in a curated order (unseen prerequisites inserted next), a retrieval check a few cards after first exposure, due spaced reviews, re-shown weak concepts, and "apply" suggestions once prerequisites are demonstrated. There is no ML model.
 

@@ -5,7 +5,7 @@
 // shows an "Update ready" banner; tapping it sends SKIP_WAITING, the new worker takes
 // over, deletes old caches, and the page reloads. Nothing is fetched from the network
 // while serving, so the app opens identically with or without a connection.
-const VERSION = '3916f95ff759'
+const VERSION = '0c5003154660'
 const CACHE = 'quantscroll-' + VERSION
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png']
 

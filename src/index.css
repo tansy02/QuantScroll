@@ -97,3 +97,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   button { -webkit-user-select: none; user-select: none; }
   button:active { transform: scale(0.98); }
 }
+
+/* Tappable glossary terms: a quiet dotted underline that does not shout on every card. */
+.term { cursor: pointer; text-decoration: underline dotted color-mix(in oklab, var(--color-accent) 70%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; border-radius: 3px; }
+.term:hover { color: var(--color-accent); }
+.term:active { background: color-mix(in oklab, var(--color-accent) 18%, transparent); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet { animation: sheet-up 0.22s ease-out both; }

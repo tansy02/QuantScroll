@@ -14,6 +14,7 @@ export type Route =
   | { name: 'saved' }
   | { name: 'progress' }
   | { name: 'feedback' }
+  | { name: 'glossary'; term?: string }
 
 export function parse(hash: string): Route {
   const h = hash.replace(/^#/, '')
@@ -24,7 +25,8 @@ export function parse(hash: string): Route {
   if ((m = h.match(/^path-(.+)$/))) return { name: 'path', id: m[1] }
   if ((m = h.match(/^exp-(.+)$/))) return { name: 'experiment', id: m[1] }
   if ((m = h.match(/^practice-(.+)$/))) return { name: 'practice', concept: m[1] }
-  if (h === 'paths' || h === 'map' || h === 'practice' || h === 'lab' || h === 'saved' || h === 'progress' || h === 'feedback') return { name: h } as Route
+  if ((m = h.match(/^glossary-(.+)$/))) return { name: 'glossary', term: m[1] }
+  if (h === 'paths' || h === 'map' || h === 'practice' || h === 'lab' || h === 'saved' || h === 'progress' || h === 'feedback' || h === 'glossary') return { name: h } as Route
   return { name: 'feed' }
 }
 
@@ -35,6 +37,7 @@ export function href(r: Route): string {
     case 'path': return `#path-${r.id}`
     case 'experiment': return `#exp-${r.id}`
     case 'practice': return r.concept ? `#practice-${r.concept}` : '#practice'
+    case 'glossary': return r.term ? `#glossary-${r.term}` : '#glossary'
     default: return '#' + r.name
   }
 }

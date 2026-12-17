@@ -65,6 +65,15 @@ Allow about 25 minutes. Steps marked ⚠ change or clear data, so do **A0** firs
 - **H2** In a numeric question, type `19,05` for the annualised-volatility question (sq1). Expected: marked correct.
 - **H3** Progress → **By kind of thinking** shows four bars.
 
+## H2. Glossary
+
+- **H2.1** Open any card and tap a dotted-underlined term (for example "correlation" on the Correlation vs. cointegration card). Expected: a pop-up with the definition, formula and example. The card stays where it was underneath.
+- **H2.2** In the pop-up, tap a card under "Used in". Expected: the pop-up closes and that card opens.
+- **H2.3** On the Discover feed, tap an underlined term in a card's summary. Expected: the pop-up opens and the feed does not scroll or open the card. Swipe on the dimmed area or tap ✕ to close it.
+- **H2.4** Glossary tab (bottom bar): search "coint". Expected: Cointegration. Tap the bookmark on it, close the app fully, reopen. Expected: it is under the **Saved** chip and under You → Saved → Saved terms.
+- **H2.5** In a question (Practice), check that the prompt and options have **no** underlined terms.
+- **H2.6** Repeat H2.1 in Airplane Mode.
+
 ## I. Report back
 
 Paste into the chat: the device and iPadOS version, the ❌ steps with what you saw, and screenshots of anything odd. If anything went wrong with data, include the text from A0 so it can be restored.

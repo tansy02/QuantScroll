@@ -8,16 +8,19 @@ import { Paths, PathView, KnowledgeMap } from './screens/Explore'
 import { LabList, ExperimentRoute } from './screens/Lab'
 import { ProgressScreen, Saved } from './screens/Progress'
 import { FeedbackScreen } from './screens/Feedback'
+import { GlossaryScreen } from './screens/Glossary'
+import { TermSheet } from './components/TermSheet'
 import { StatusBanner } from './components/StatusBanner'
-import { IBookmark, IFeed, IKeyboard, ILab, IMap, IPaths, IPractice, IProgress, IUser, IX, IComment } from './components/Icons'
+import { IBookmark, IFeed, IKeyboard, ILab, IMap, IPaths, IPractice, IProgress, IUser, IX, IComment, IBook } from './components/Icons'
 
-type NavId = 'feed' | 'paths' | 'map' | 'practice' | 'lab' | 'saved' | 'progress' | 'feedback'
+type NavId = 'feed' | 'paths' | 'map' | 'practice' | 'lab' | 'glossary' | 'saved' | 'progress' | 'feedback'
 const NAV: { id: NavId; label: string; key: string; Icon: typeof IFeed }[] = [
   { id: 'feed', label: 'Discover', key: 'f', Icon: IFeed },
   { id: 'paths', label: 'Learning paths', key: 'p', Icon: IPaths },
   { id: 'map', label: 'Knowledge map', key: 'm', Icon: IMap },
   { id: 'practice', label: 'Challenges', key: 'c', Icon: IPractice },
   { id: 'lab', label: 'Research lab', key: 'l', Icon: ILab },
+  { id: 'glossary', label: 'Glossary', key: 'w', Icon: IBook },
   { id: 'saved', label: 'Saved', key: 's', Icon: IBookmark },
   { id: 'progress', label: 'Progress', key: 'd', Icon: IProgress },
   { id: 'feedback', label: 'Feedback', key: 'g', Icon: IComment },
@@ -70,7 +73,8 @@ function Help({ onClose }: { onClose: () => void }) {
     ['b', 'Bookmark the current concept'],
     ['Esc', 'Close the concept view'],
     ['1 – 4, Enter', 'Pick an answer, submit (questions)'],
-    ['f p m c l s d g', 'Discover, Paths, Map, Challenge, Lab, Saved, Dashboard, Feedback'],
+    ['f p m c l w s d g', 'Discover, Paths, Map, Challenge, Lab, Glossary (words), Saved, Dashboard, Feedback'],
+    ['Tap an underlined term', 'Show its glossary definition'],
     ['?', 'Show or hide this help'],
   ]
   return (
@@ -131,6 +135,7 @@ export default function App() {
     { id: 'paths', label: 'Explore', Icon: IPaths, match: ['paths', 'map'] },
     { id: 'practice', label: 'Practice', Icon: IPractice, match: ['practice'] },
     { id: 'lab', label: 'Lab', Icon: ILab, match: ['lab'] },
+    { id: 'glossary', label: 'Glossary', Icon: IBook, match: ['glossary'] },
     { id: 'progress', label: 'You', Icon: IUser, match: ['progress', 'saved', 'feedback'] },
   ]
 
@@ -173,6 +178,7 @@ export default function App() {
           {route.name === 'saved' && <Saved />}
           {route.name === 'progress' && <ProgressScreen />}
           {route.name === 'feedback' && <FeedbackScreen />}
+          {route.name === 'glossary' && <GlossaryScreen term={route.term} />}
           {overlay && <ConceptView id={route.id} level={route.level} />}
         </main>
         <nav className="flex flex-none border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Main navigation">
@@ -189,6 +195,7 @@ export default function App() {
         </nav>
       </div>
       {help && <Help onClose={() => setHelp(false)} />}
+      <TermSheet />
     </div>
   )
 }

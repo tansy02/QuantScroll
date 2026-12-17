@@ -10,6 +10,7 @@ import { FeedbackButton } from '../components/Feedback'
 import { Question } from '../components/Question'
 import { IBack, IBookmark, INext } from '../components/Icons'
 import { LEVELS, SHORT } from './Feed'
+import { TermScopeCtx } from '../state/glossary'
 
 const STATUS_LABEL = { new: 'not seen', seen: 'seen', learning: 'learning', weak: 'needs review', solid: 'solid' } as const
 
@@ -144,6 +145,7 @@ export function ConceptView({ id, level }: { id: string; level: number }) {
         </nav>
       </header>
 
+      <TermScopeCtx.Provider value={{ links: true, concept: c.id }}>
       <article className="mx-auto max-w-[860px] px-4 pt-5 pb-28 sm:px-6">
         {lv === 1 && (
           <div className="rise">
@@ -254,6 +256,7 @@ export function ConceptView({ id, level }: { id: string; level: number }) {
           )}
         </div>
       </article>
+      </TermScopeCtx.Provider>
     </div>
   )
 }

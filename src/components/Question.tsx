@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Challenge } from '../content/schema'
 import type { Confidence } from '../lib/srs'
 import { Md } from './Rich'
+import { NoTerms } from '../state/glossary'
 import { ICheck, IX } from './Icons'
 import { FeedbackButton } from './Feedback'
 
@@ -93,7 +94,9 @@ export function Question({ q, onAnswer, after, dense = false, keyboard = false }
     <div className={dense ? 'space-y-3' : 'space-y-4'}>
       {q.kind === 'predict' && <div className="text-[13px] font-semibold text-accent">Predict before you look</div>}
       <div className={`prose-q ${dense ? 'text-[16px]' : 'text-[17px]'} leading-snug text-ink`}>
-        <Md md={q.prompt} />
+        <NoTerms>
+          <Md md={q.prompt} />
+        </NoTerms>
       </div>
       {q.kind === 'numeric' ? (
         <div className="flex items-center gap-2">
@@ -128,7 +131,9 @@ export function Question({ q, onAnswer, after, dense = false, keyboard = false }
               >
                 <span className="mt-px flex h-5 w-5 flex-none items-center justify-center rounded-md bg-raised font-mono text-[12px] text-muted">{pos + 1}</span>
                 <span className="text-ink">
-                  <Md md={o} />
+                  <NoTerms>
+                    <Md md={o} />
+                  </NoTerms>
                 </span>
               </button>
             )
